@@ -1,36 +1,266 @@
-
-<!doctype html>
-<html dir="rtl" lang="ar">
-  <head>
-    <meta charset="utf-8">
-    <title>علامة تبويب جديدة</title>
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>صفحة تسجيل الدخول - Firebase</title>
     <style>
-      body {
-        background: #41384B;
-        margin: 0;
-      }
-
-      #backgroundImage {
-        border: none;
-        height: 100%;
-        pointer-events: none;
-        position: fixed;
-        top: 0;
-        visibility: hidden;
-        width: 100%;
-      }
-
-      [show-background-image] #backgroundImage {
-        visibility: visible;
-      }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .login-container {
+            background-color: #fff;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 400px;
+            box-sizing: border-box;
+        }
+        h2 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 20px;
+        }
+        .input-group {
+            margin-bottom: 15px;
+        }
+        .input-group label {
+            display: block;
+            margin-bottom: 5px;
+            color: #666;
+        }
+        .input-group input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            box-sizing: border-box;
+        }
+        button {
+            width: 100%;
+            padding: 10px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        .divider {
+            text-align: center;
+            margin: 20px 0;
+            position: relative;
+        }
+        .divider::before {
+            content: "";
+            position: absolute;
+            top: 50%;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background-color: #ccc;
+            z-index: 1;
+        }
+        .divider span {
+            background-color: #fff;
+            padding: 0 10px;
+            position: relative;
+            z-index: 2;
+            color: #888;
+        }
+        .google-btn {
+            background-color: #db4437;
+        }
+        .google-btn:hover {
+            background-color: #c23325;
+        }
+        .phone-btn {
+            background-color: #28a745;
+        }
+        .phone-btn:hover {
+            background-color: #218838;
+        }
+        .hidden {
+            display: none;
+        }
     </style>
-  </head>
-  <body>
-    <iframe id="backgroundImage" src=""></iframe>
-    <ntp-app></ntp-app>
-    <script type="module" src="new_tab_page.js"></script>
-    <link rel="stylesheet" href="chrome://resources/css/text_defaults_md.css">
-    <link rel="stylesheet" href="chrome://theme/colors.css?sets=ui,chrome">
-    <link rel="stylesheet" href="shared_vars.css">
-  </body>
+</head>
+<body>
+
+<div class="login-container">
+    <h2>تسجيل الدخول</h2>
+
+    <!-- قسم البريد الإلكتروني وكلمة المرور -->
+    <div id="email-section">
+        <div class="input-group">
+            <label for="email">البريد الإلكتروني</label>
+            <input type="email" id="email" placeholder="example@mail.com">
+        </div>
+        <div class="input-group">
+            <label for="password">كلمة المرور</label>
+            <input type="password" id="password" placeholder="******">
+        </div>
+        <button id="btn-email-login">تسجيل دخول (بريد)</button>
+        <button id="btn-email-signup" style="background-color: #6c757d;">إنشاء حساب جديد</button>
+    </div>
+
+    <div class="divider"><span>أو</span></div>
+
+    <!-- قسم رقم الهاتف -->
+    <div id="phone-section">
+        <div class="input-group">
+            <label for="phone-number">رقم الهاتف (مع رمز الدولة، مثلاً 201xxxx+++)</label>
+            <input type="text" id="phone-number" placeholder="+201012345678">
+        </div>
+        <!-- عنصر مطلوب من الفايربيز للتحقق من البشر (روبوت) -->
+        <div id="recaptcha-container"></div>
+        
+        <button id="btn-send-code" class="phone-btn">إرسال رمز التحقق (SMS)</button>
+
+        <!-- يظهر هذا الجزء فقط بعد إرسال الكود -->
+        <div id="verification-code-group" class="hidden" style="margin-top: 15px;">
+            <div class="input-group">
+                <label for="verification-code">أدخل كود التحقق المرسل</label>
+                <input type="text" id="verification-code" placeholder="123456">
+            </div>
+            <button id="btn-verify-code">تأكيد الكود وتسجيل الدخول</button>
+        </div>
+    </div>
+
+    <div class="divider"><span>أو</span></div>
+
+    <!-- زر جوجل -->
+    <button id="btn-google" class="google-btn">تسجيل الدخول بواسطة Google</button>
+</div>
+
+<!-- إعدادات وتشغيل Firebase -->
+<script type="module">
+    // استيراد المكتبات المطلوبة من الفايربيز
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-app.js";
+    import { 
+        getAuth, 
+        signInWithEmailAndPassword, 
+        createUserWithEmailAndPassword,
+        GoogleAuthProvider, 
+        signInWithPopup,
+        RecaptchaVerifier,
+        signInWithPhoneNumber 
+    } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js";
+
+    // إعدادات مشروعك الخاص الذي أرسلته
+    const firebaseConfig = {
+        apiKey: "AIzaSyArnOCsbuy4i4fm5AItAuRxI3G3d-MM_Es",
+        authDomain: "call-735d5.firebaseapp.com",
+        projectId: "call-735d5",
+        storageBucket: "call-735d5.firebasestorage.app",
+        messagingSenderId: "5912167392",
+        appId: "1:5912167392:web:5afca2af91dead99c46185",
+        measurementId: "G-PVSF78DBQ4"
+    };
+
+    // تهيئة Firebase والـ Auth
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    auth.languageCode = 'ar'; // تعيين لغة رسائل التحقق إلى العربية
+
+    // متغير لتخزين عملية التحقق عبر الهاتف مؤقتاً
+    let confirmationResult = null;
+
+    // ==========================================
+    // 1. تسجيل الدخول / إنشاء حساب بالبريد وكلمة المرور
+    // ==========================================
+    document.getElementById('btn-email-login').addEventListener('click', () => {
+        const email = document.getElementById('email').value;
+        const password = document.getElementById('password').value;
+
+        signInWithEmailAndPassword(auth, email, password)
+            .then((userCredential) => {
+                alert("تم تسجيل الدخول بنجاح بنظام البريد!");
+                console.log(userCredential.user);
+            })
+            .catch((error) => alert("خطأ: " + error.message));
+    });
+
+    document.getElementById('btn-email-signup').addEventListener('click', () => {
+        const email = document.getElementById('email').value;
+        const password = document.getElementById('password').value;
+
+        createUserWithEmailAndPassword(auth, email, password)
+            .then((userCredential) => {
+                alert("تم إنشاء الحساب وتسجيل الدخول بنجاح!");
+            })
+            .catch((error) => alert("خطأ في الإنشاء: " + error.message));
+    });
+
+    // ==========================================
+    // 2. تسجيل الدخول بواسطة جوجل (Google Auth)
+    // ==========================================
+    const googleProvider = new GoogleAuthProvider();
+    document.getElementById('btn-google').addEventListener('click', () => {
+        signInWithPopup(auth, googleProvider)
+            .then((result) => {
+                alert("تم تسجيل الدخول بواسطة Google بنجاح!");
+                console.log(result.user);
+            })
+            .catch((error) => alert("خطأ جوجل: " + error.message));
+    });
+
+    // ==========================================
+    // 3. تسجيل الدخول بواسطة الهاتف (Phone Auth)
+    // ==========================================
+    
+    // إعداد أداة Recaptcha الخفية للتحقق من الأمان
+    window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+        'size': 'invisible',
+        'callback': (response) => {
+            // تم التحقق من الـ recaptcha
+        }
+    });
+
+    // إرسال الكود إلى الهاتف
+    document.getElementById('btn-send-code').addEventListener('click', () => {
+        const phoneNumber = document.getElementById('phone-number').value;
+        const appVerifier = window.recaptchaVerifier;
+
+        signInWithPhoneNumber(auth, phoneNumber, appVerifier)
+            .then((result) => {
+                confirmationResult = result;
+                alert("تم إرسال كود التحقق إلى هاتفك.");
+                // إظهار حقل إدخال الكود وتأكيده
+                document.getElementById('verification-code-group').classList.remove('hidden');
+            })
+            .catch((error) => {
+                alert("خطأ في إرسال الرمز: " + error.message);
+                if (window.recaptchaVerifier) {
+                    window.recaptchaVerifier.render().then(widgetId => { grecaptcha.reset(widgetId); });
+                }
+            });
+    });
+
+    // تأكيد الكود المدخل وتوقيع الدخول
+    document.getElementById('btn-verify-code').addEventListener('click', () => {
+        const code = document.getElementById('verification-code').value;
+
+        confirmationResult.confirm(code)
+            .then((result) => {
+                alert("تم التحقق من رقم الهاتف بنجاح! تم تسجيل دخولك.");
+                console.log(result.user);
+            })
+            .catch((error) => alert("الكود غير صحيح أو منتهي الصلاحية: " + error.message));
+    });
+
+</script>
+</body>
 </html>
